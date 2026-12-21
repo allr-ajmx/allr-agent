@@ -314,7 +314,7 @@ jobs:
       # Notarization is NOT lost by this. The bundler notarizes the .app while
       # bundling it -- the `skipping app notarization` warning in the 2026-08-28
       # log is printed several steps BEFORE the updater tarball this suppresses.
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         with:
           projectPath: apps/hermes-universal
           args: >-
