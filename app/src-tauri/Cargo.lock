@@ -96,6 +96,7 @@ dependencies = [
  "jni",
  "keyring-core",
  "log",
+ "mjx-ooxml",
  "ndk-context",
  "objc2",
  "objc2-foundation",
@@ -2570,6 +2571,199 @@ dependencies = [
 ]
 
 [[package]]
+name = "mjx-chart"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-derive",
+ "mjx-dml",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-sml",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-derive"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "mjx-dml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-derive",
+ "mjx-mce",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-docx"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-chart",
+ "mjx-derive",
+ "mjx-dml",
+ "mjx-mce",
+ "mjx-omml",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-sml",
+ "mjx-vml",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-mce"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-ooxml-core",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-omml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-derive",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-xml",
+]
+
+[[package]]
+name = "mjx-ooxml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-chart",
+ "mjx-dml",
+ "mjx-docx",
+ "mjx-mce",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-pptx",
+ "mjx-sml",
+ "mjx-xlsx",
+ "mjx-xml",
+]
+
+[[package]]
+name = "mjx-ooxml-core"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+
+[[package]]
+name = "mjx-ooxml-types"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-ooxml-core",
+]
+
+[[package]]
+name = "mjx-opc"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-ooxml-core",
+ "mjx-xml",
+ "thiserror 2.0.23",
+ "zip",
+]
+
+[[package]]
+name = "mjx-pptx"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-chart",
+ "mjx-derive",
+ "mjx-dml",
+ "mjx-mce",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-sml",
+ "mjx-xml",
+ "thiserror 2.0.23",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "mjx-sml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-derive",
+ "mjx-dml",
+ "mjx-mce",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-vml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-derive",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-xlsx"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-chart",
+ "mjx-derive",
+ "mjx-dml",
+ "mjx-mce",
+ "mjx-ooxml-core",
+ "mjx-ooxml-types",
+ "mjx-opc",
+ "mjx-sml",
+ "mjx-vml",
+ "mjx-xml",
+ "thiserror 2.0.23",
+]
+
+[[package]]
+name = "mjx-xml"
+version = "0.0.174"
+source = "git+https://github.com/jaxmatrix/mjx-ooxml-rs.git?rev=863b3a224a924b3dcd81db092a2a8ab7642a51c6#863b3a224a924b3dcd81db092a2a8ab7642a51c6"
+dependencies = [
+ "mjx-ooxml-core",
+ "quick-xml 0.37.5",
+ "thiserror 2.0.23",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3340,6 +3534,15 @@ name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
+
+[[package]]
+name = "quick-xml"
+version = "0.37.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "331e97a1af0bf59823e6eadffe373d7b27f485be8748f71471c662c1f269b7fb"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "quick-xml"

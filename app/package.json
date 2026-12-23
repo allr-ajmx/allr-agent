@@ -13,6 +13,8 @@
     "tauri:test": "cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
+    "@quickdrawjs/core": "^0.3.0",
+    "@quickdrawjs/react": "^0.3.0",
     "@tauri-apps/api": "^2.9.0",
     "lucide-react": "^0.577.0",
     "react": "^19.1.0",

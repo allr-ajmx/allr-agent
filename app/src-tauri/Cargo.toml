@@ -49,6 +49,7 @@ percent-encoding = "2"
 
 # Local OOXML / archive offload (pure Rust, cross-platform including iOS/Android)
 zip = { version = "2", default-features = false, features = ["deflate"] }
+mjx-ooxml = { git = "https://github.com/jaxmatrix/mjx-ooxml-rs.git", rev = "863b3a224a924b3dcd81db092a2a8ab7642a51c6" }
 
 [dev-dependencies]
 tempfile = "3"

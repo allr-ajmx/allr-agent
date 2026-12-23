@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Quickdraw, useQuickdrawStore, type GridId } from '@quickdrawjs/react'
+import '@quickdrawjs/core/quickdraw.css'
 import {
   Cpu,
+  Download,
   FileSpreadsheet,
   FolderSearch,
   Layers,
@@ -8,7 +11,9 @@ import {
   PlugZap,
   Send,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
+import { applyCanvasOps } from './bridge/canvas-ops'
 import {
   AllrGatewayClient,
   type BridgeCapabilities,
@@ -16,11 +21,14 @@ import {
   type GatewaySessionSummary,
 } from './bridge/gateway'
 import {
+  base64ToBytes,
   offloadRuntime,
   type CsvSummary,
+  type GeneratedOfficeArtifact,
   type OffloadCapabilities,
   type OoxmlInspection,
 } from './bridge/offload'
+import { AllrOffloadAgent, type OffloadLogEntry } from './bridge/offload-agent'
 import { allrWorkSignIn, isTauriRuntime } from './bridge/runtime'
 
 type SurfaceTab = 'chat' | 'files' | 'office' | 'canvas'
@@ -31,6 +39,17 @@ interface ChatItem {
   text: string
 }
 
+function triggerDownload(artifact: GeneratedOfficeArtifact) {
+  const bytes = base64ToBytes(artifact.base64Bytes)
+  const blob = new Blob([bytes.buffer as ArrayBuffer], { type: artifact.mimeType })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = artifact.filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export function App() {
   const [tab, setTab] = useState<SurfaceTab>('chat')
   const [gatewayUrl, setGatewayUrl] = useState('http://127.0.0.1:9119')
@@ -39,15 +58,21 @@ export function App() {
   const [connDetail, setConnDetail] = useState('')
   const [bridgeCaps, setBridgeCaps] = useState<BridgeCapabilities | null>(null)
   const [offloadCaps, setOffloadCaps] = useState<OffloadCapabilities | null>(null)
+  const [offloadLog, setOffloadLog] = useState<OffloadLogEntry[]>([])
 
   const clientRef = useRef<AllrGatewayClient | null>(null)
+  const offloadAgentRef = useRef<AllrOffloadAgent | null>(null)
+  const canvasStore = useQuickdrawStore()
+  const [canvasGrid, setCanvasGrid] = useState<GridId>('dots')
+  const [canvasShapeCount, setCanvasShapeCount] = useState(0)
+
   const [sessions, setSessions] = useState<GatewaySessionSummary[]>([])
   const [activeSessionId, setActiveSessionId] = useState<string>('')
   const [messages, setMessages] = useState<ChatItem[]>([
     {
       id: 'welcome',
       role: 'system',
-      text: 'Allr Workspace (Strategy A) — wire-only gateway client + client-side compute offload. Connect to an allr-agent gateway or test Office/Canvas offload locally.',
+      text: 'Allr Workspace (Phase 4) — wire-only gateway client + bidirectional on-device offload (mjx-ooxml Rust + Quickdraw infinite canvas).',
     },
   ])
   const [draft, setDraft] = useState('')
@@ -63,32 +88,38 @@ export function App() {
     elapsedMs: number
     runtime: string
   } | null>(null)
+  const [generatedArtifact, setGeneratedArtifact] = useState<{
+    artifact: GeneratedOfficeArtifact
+    elapsedMs: number
+  } | null>(null)
   const [csvInfo, setCsvInfo] = useState<{
     result: CsvSummary
     elapsedMs: number
     runtime: string
   } | null>(null)
   const [csvInput, setCsvInput] = useState(
-    'Item,Category,Owner,Status\n"mjx-hermes-agent",Core Fork,Akhil,Pushed\n"openviking",Memory Plugin,Akhil,Pushed\n"allr-agent",Platform Overlay,Akhil,Live\n"allr-workspace",Tauri + Offload,Akhil,Phase 3',
+    'Component,Engine,Tests,Status\n"mjx-hermes-agent",Hermes Core,453,Pushed\n"openviking",Memory Plugin,405,Pushed\n"allr-agent",Platform Overlay,12,Live\n"allr-workspace",mjx-ooxml + Quickdraw,291,Phase 4',
   )
   const [offloadError, setOffloadError] = useState('')
 
-  // Lightweight canvas scratchpad (Phase 4 replaces/mounts @quickdrawjs/react)
-  const [strokes, setStrokes] = useState<string[]>([])
-  const drawingRef = useRef<string | null>(null)
-
   useEffect(() => {
     void offloadRuntime.getCapabilities().then(setOffloadCaps)
+    const unsub = canvasStore.listen(() => {
+      setCanvasShapeCount(canvasStore.shapes().length)
+    })
     return () => {
+      unsub()
+      offloadAgentRef.current?.stop()
       void clientRef.current?.disconnect()
     }
-  }, [])
+  }, [canvasStore])
 
   async function handleConnect(overrideUrl?: string) {
     const target = overrideUrl ?? gatewayUrl
     setConnState('connecting')
     setConnDetail('')
     try {
+      offloadAgentRef.current?.stop()
       await clientRef.current?.disconnect()
       const client = new AllrGatewayClient(target, token)
       clientRef.current = client
@@ -120,6 +151,18 @@ export function App() {
         }
       })
       setConnState('connected')
+
+      // Start bidirectional offload worker loop if bridge plugin is active on gateway.
+      if (caps) {
+        const agent = new AllrOffloadAgent({
+          baseUrl: client.baseUrl,
+          token,
+          canvasStore,
+          onLog: (entry) => setOffloadLog((prev) => [entry, ...prev].slice(0, 10)),
+        })
+        offloadAgentRef.current = agent
+        await agent.start()
+      }
     } catch (err) {
       setConnState('error')
       setConnDetail(err instanceof Error ? err.message : String(err))
@@ -202,6 +245,42 @@ export function App() {
     }
   }
 
+  async function handleCreateSampleOffice(kind: 'pptx' | 'docx' | 'xlsx') {
+    setOffloadError('')
+    try {
+      let out: { result: GeneratedOfficeArtifact; elapsedMs: number; runtime: string }
+      if (kind === 'pptx') {
+        out = await offloadRuntime.createDeck(
+          [
+            { title: 'Allr Platform Architecture', body: 'Zero Hermes UI coupling · Strategy A' },
+            { title: 'On-Device Compute Offload', body: 'Powered by mjx-ooxml + Quickdraw' },
+          ],
+          'allr-overview.pptx',
+        )
+      } else if (kind === 'docx') {
+        out = await offloadRuntime.createDocument(
+          [
+            'Allr Workspace Brief',
+            'Generated natively on your device via mjx-ooxml with zero remote container CPU.',
+          ],
+          'allr-brief.docx',
+        )
+      } else {
+        const csvSummary = await offloadRuntime.summarizeCsv(csvInput)
+        out = await offloadRuntime.createWorkbook(
+          [csvSummary.result.headers, ...csvSummary.result.previewRows],
+          'AllrMetrics',
+          'allr-metrics.xlsx',
+        )
+      }
+      setGeneratedArtifact({ artifact: out.result, elapsedMs: out.elapsedMs })
+      const inspected = await offloadRuntime.inspectOoxml(base64ToBytes(out.result.base64Bytes))
+      setOoxmlInfo({ filename: out.result.filename, ...inspected })
+    } catch (err) {
+      setOffloadError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   async function handleRunCsvOffload() {
     setOffloadError('')
     try {
@@ -210,6 +289,16 @@ export function App() {
     } catch (err) {
       setOffloadError(err instanceof Error ? err.message : String(err))
     }
+  }
+
+  function handleSeedArchitectureCanvas() {
+    applyCanvasOps(canvasStore, [
+      { op: 'add_text', text: 'Allr Strategy A — Isolated Platform Architecture', x: 80, y: 40, color: 'orange', size: 'l' },
+      { op: 'add_geo', geo: 'rectangle', label: 'mjx-hermes-agent\n(5 upstream PRs)', x: 80, y: 120, w: 220, h: 100, color: 'blue', fill: 'semi' },
+      { op: 'add_geo', geo: 'rectangle', label: 'allr-ajmx/openviking\n(Memory + Schema)', x: 340, y: 120, w: 220, h: 100, color: 'violet', fill: 'semi' },
+      { op: 'add_geo', geo: 'rectangle', label: 'allr-agent\n(SDK Plugins + Shim)', x: 600, y: 120, w: 220, h: 100, color: 'green', fill: 'semi' },
+      { op: 'add_note', text: 'On-device Offload:\nmjx-ooxml (Rust)\n+ Quickdraw Canvas', x: 340, y: 270, color: 'yellow' },
+    ])
   }
 
   return (
@@ -228,22 +317,35 @@ export function App() {
             <FolderSearch size={16} /> Files
           </button>
           <button className={`nav-btn ${tab === 'office' ? 'active' : ''}`} onClick={() => setTab('office')}>
-            <FileSpreadsheet size={16} /> Office Offload
+            <FileSpreadsheet size={16} /> Office Studio
           </button>
           <button className={`nav-btn ${tab === 'canvas' ? 'active' : ''}`} onClick={() => setTab('canvas')}>
-            <Layers size={16} /> Canvas
+            <Layers size={16} /> Canvas ({canvasShapeCount})
           </button>
         </nav>
 
         <div className="sidebar-footer" style={{ marginTop: 'auto', fontSize: 12, color: 'var(--muted)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
             <Cpu size={14} />
-            <span>Offload: {offloadCaps?.runtime ?? 'initializing'}</span>
+            <span>
+              Offload: {offloadCaps?.runtime ?? 'init'}
+              {offloadCaps?.mjxOoxml ? ' · mjx-ooxml' : ''}
+            </span>
           </div>
           {bridgeCaps && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <ShieldCheck size={14} color="var(--ok)" />
               <span>Bridge v{bridgeCaps.version}</span>
+            </div>
+          )}
+          {offloadLog.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+              <div style={{ fontSize: 11, marginBottom: 4 }}>Recent Offload Jobs</div>
+              {offloadLog.slice(0, 3).map((item) => (
+                <div key={item.jobId} style={{ fontSize: 11, color: item.ok ? 'var(--ok)' : 'var(--err)' }}>
+                  {item.kind} · {item.elapsedMs}ms
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -360,19 +462,59 @@ export function App() {
         {tab === 'office' && (
           <section className="pane">
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Client-Side OOXML Inspector (.docx / .xlsx / .pptx)</h3>
+              <h3 style={{ marginTop: 0 }}>On-Device Office Studio (`mjx-ooxml` Rust + Browser Worker)</h3>
               <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-                Runs 100% on-device ({offloadCaps?.runtime ?? 'detecting'}) — zero remote container CPU. Phase 4 mounts
-                <code> mjx-ooxml-rs </code> (native Rust + WASM) &amp; <code>mjx-genoffice</code> editors directly in
-                this pane.
+                Create and inspect real <code>.pptx</code>, <code>.docx</code>, and <code>.xlsx</code> files on your own
+                device ({offloadCaps?.runtime ?? 'detecting'}
+                {offloadCaps?.mjxOoxml ? ' · mjx-ooxml linked' : ''}) — zero remote container CPU.
               </p>
-              <input type="file" accept=".docx,.xlsx,.pptx,.zip" onChange={(e) => void handleOoxmlFilePick(e)} />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+                <button className="btn primary" onClick={() => void handleCreateSampleOffice('pptx')}>
+                  <Sparkles size={14} /> Create .pptx Deck
+                </button>
+                <button className="btn primary" onClick={() => void handleCreateSampleOffice('docx')}>
+                  <Sparkles size={14} /> Create .docx Doc
+                </button>
+                <button className="btn primary" onClick={() => void handleCreateSampleOffice('xlsx')}>
+                  <Sparkles size={14} /> Create .xlsx Sheet
+                </button>
+                <input type="file" accept=".docx,.xlsx,.pptx,.zip" onChange={(e) => void handleOoxmlFilePick(e)} />
+              </div>
               {offloadError && <p style={{ color: 'var(--err)', fontSize: 13 }}>{offloadError}</p>}
+              {generatedArtifact && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, fontSize: 13 }}>
+                  <span>
+                    Generated <strong>{generatedArtifact.artifact.filename}</strong> ({generatedArtifact.artifact.summary}
+                    ) in <strong>{generatedArtifact.elapsedMs} ms</strong>
+                  </span>
+                  <button className="btn" onClick={() => triggerDownload(generatedArtifact.artifact)}>
+                    <Download size={14} /> Save file
+                  </button>
+                </div>
+              )}
               {ooxmlInfo && (
-                <div style={{ marginTop: 12, fontSize: 13 }}>
-                  <strong>{ooxmlInfo.filename}</strong> · kind: <code>{ooxmlInfo.result.kind}</code> · entries:{' '}
-                  {ooxmlInfo.result.entryCount} · slides: {ooxmlInfo.result.slideCount} · sheets:{' '}
-                  {ooxmlInfo.result.sheetCount} · <strong>{ooxmlInfo.elapsedMs} ms</strong> ({ooxmlInfo.runtime})
+                <div style={{ marginTop: 8, fontSize: 13 }}>
+                  <div>
+                    <strong>{ooxmlInfo.filename}</strong> · kind: <code>{ooxmlInfo.result.kind}</code> · engine:{' '}
+                    <code>{ooxmlInfo.result.engine}</code> · entries: {ooxmlInfo.result.entryCount} · slides:{' '}
+                    {ooxmlInfo.result.slideCount} · sheets: {ooxmlInfo.result.sheetCount} · paragraphs:{' '}
+                    {ooxmlInfo.result.paragraphCount} · <strong>{ooxmlInfo.elapsedMs} ms</strong>
+                  </div>
+                  {ooxmlInfo.result.textPreview.length > 0 && (
+                    <pre
+                      style={{
+                        marginTop: 8,
+                        padding: 10,
+                        borderRadius: 8,
+                        background: 'var(--bg)',
+                        border: '1px solid var(--border)',
+                        overflowX: 'auto',
+                        fontSize: 12,
+                      }}
+                    >
+                      {ooxmlInfo.result.textPreview.join('\n')}
+                    </pre>
+                  )}
                 </div>
               )}
             </div>
@@ -422,43 +564,45 @@ export function App() {
         )}
 
         {tab === 'canvas' && (
-          <section className="pane">
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div>
-                  <h3 style={{ margin: 0 }}>Infinite Canvas Surface</h3>
-                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    Client-side vector surface (Phase 4 mounts <code>@quickdrawjs/react</code> from{' '}
-                    <code>jaxmatrix/mjx-quickdraw</code>).
-                  </span>
-                </div>
-                <button className="btn" onClick={() => setStrokes([])}>
+          <section className="pane" style={{ padding: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <strong>Quickdraw Infinite Canvas</strong>{' '}
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  (@quickdrawjs/react · {canvasShapeCount} shapes · live agent <code>workspace_canvas_op</code> target)
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn primary" onClick={handleSeedArchitectureCanvas}>
+                  <Sparkles size={14} /> Seed Architecture Diagram
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => setCanvasGrid((g) => (g === 'dots' ? 'lines' : g === 'lines' ? 'none' : 'dots'))}
+                >
+                  Grid: {canvasGrid}
+                </button>
+                <button className="btn" onClick={() => applyCanvasOps(canvasStore, [{ op: 'clear' }])}>
                   Clear
                 </button>
               </div>
-              <svg
-                className="canvas-board"
-                onPointerDown={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect()
-                  const pt = `M ${Math.round(e.clientX - rect.left)} ${Math.round(e.clientY - rect.top)}`
-                  drawingRef.current = pt
-                  setStrokes((prev) => [...prev, pt])
-                }}
-                onPointerMove={(e) => {
-                  if (!drawingRef.current) return
-                  const rect = e.currentTarget.getBoundingClientRect()
-                  drawingRef.current += ` L ${Math.round(e.clientX - rect.left)} ${Math.round(e.clientY - rect.top)}`
-                  const d = drawingRef.current
-                  setStrokes((prev) => [...prev.slice(0, -1), d])
-                }}
-                onPointerUp={() => {
-                  drawingRef.current = null
-                }}
-              >
-                {strokes.map((d, i) => (
-                  <path key={i} d={d} fill="none" stroke="#f59e0b" strokeWidth={2.5} strokeLinecap="round" />
-                ))}
-              </svg>
+            </div>
+            <div
+              style={{
+                flex: 1,
+                minHeight: 520,
+                borderRadius: 12,
+                overflow: 'hidden',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <Quickdraw
+                store={canvasStore}
+                theme="dark"
+                grid={canvasGrid}
+                watermark={false}
+                style={{ width: '100%', height: '100%' }}
+              />
             </div>
           </section>
         )}

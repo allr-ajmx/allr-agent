@@ -1,4 +1,9 @@
 name: allr-workspace-bridge
-version: 1.0.0
-description: "HTTP bridge for the Allr workspace app (Tauri/WebView) and browser-offload office/canvas capabilities."
+version: 2.0.0
+description: "Bidirectional HTTP + SDK tool bridge connecting Hermes agents to Allr Workspace clients (Tauri Rust mjx-ooxml / Browser WebWorker / Quickdraw infinite canvas) for client-side compute offload."
 author: Allr
+provides_tools:
+  - workspace_canvas_op
+  - workspace_office_op
+  - workspace_offload_run
+  - workspace_offload_status

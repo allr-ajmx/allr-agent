@@ -1,13 +1,12 @@
 /**
- * Client-side Compute Offload Runtime (Strategy A — Phase 3/4 seam).
+ * Client-side Compute Offload Runtime (Phase 4 — Tauri Rust `mjx-ooxml` + Browser WebWorker).
  *
- * Executes document inspection (OOXML .docx/.xlsx/.pptx) and structured data
- * transforms on the user's own hardware instead of burning remote agent
+ * Executes Office Open XML (.pptx / .docx / .xlsx) creation, lossless parsing,
+ * and CSV transforms on the user's own hardware instead of burning remote agent
  * container CPU:
- * - In Tauri native builds: dispatches to Rust (`src-tauri/src/offload.rs`),
- *   ready to link `mjx-ooxml-rs` crates directly.
- * - In Browser/Web builds: dispatches to a dedicated WebWorker running pure-TS
- *   ZIP central-directory / CSV parsers (ready to load `mjx-wasm`).
+ * - In Tauri native builds: dispatches to Rust `mjx-ooxml` (`src-tauri/src/offload.rs`).
+ * - In Browser/Web builds: dispatches inspection & CSV transforms to a dedicated
+ *   WebWorker (`src/workers/offload.worker.ts`), ready to mount `@mjx/ooxml` WASM.
  */
 
 import { isTauriRuntime, tauriInvoke } from './runtime'
@@ -17,17 +16,38 @@ export interface OffloadCapabilities {
   os: string
   arch: string
   ooxmlInspect: boolean
+  ooxmlCreate: boolean
+  mjxOoxml: boolean
   csvTransform: boolean
   wasmFallback: boolean
 }
 
 export interface OoxmlInspection {
   kind: 'docx' | 'xlsx' | 'pptx' | 'zip'
+  engine: string
   entryCount: number
   uncompressedBytes: number
   primaryParts: string[]
   slideCount: number
   sheetCount: number
+  paragraphCount: number
+  sheetNames: string[]
+  textPreview: string[]
+}
+
+export interface GeneratedOfficeArtifact {
+  kind: 'pptx' | 'docx' | 'xlsx'
+  filename: string
+  mimeType: string
+  engine: string
+  byteLen: number
+  base64Bytes: string
+  summary: string
+}
+
+export interface SlideDraft {
+  title: string
+  body?: string
 }
 
 export interface CsvSummary {
@@ -43,7 +63,6 @@ export interface CsvSummary {
  */
 export function inspectOoxmlBytesLocal(bytes: Uint8Array): OoxmlInspection {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  // Locate End of Central Directory record (0x06054b50) scanning backward.
   let eocdOffset = -1
   const minOffset = Math.max(0, bytes.byteLength - 65557)
   for (let i = bytes.byteLength - 22; i >= minOffset; i--) {
@@ -108,11 +127,15 @@ export function inspectOoxmlBytesLocal(bytes: Uint8Array): OoxmlInspection {
 
   return {
     kind,
+    engine: 'browser-zip',
     entryCount: totalEntries,
     uncompressedBytes,
     primaryParts,
     slideCount,
     sheetCount,
+    paragraphCount: 0,
+    sheetNames: [],
+    textPreview: [],
   }
 }
 
@@ -159,13 +182,20 @@ export function summarizeCsvTextLocal(text: string, maxPreview = 25): CsvSummary
   }
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''
   const chunk = 0x8000
   for (let i = 0; i < bytes.length; i += chunk) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
   }
   return btoa(binary)
+}
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64)
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
+  return out
 }
 
 export class OffloadRuntime {
@@ -181,6 +211,8 @@ export class OffloadRuntime {
       os: typeof navigator !== 'undefined' ? navigator.platform || 'web' : 'node',
       arch: 'wasm32',
       ooxmlInspect: true,
+      ooxmlCreate: false,
+      mjxOoxml: false,
       csvTransform: true,
       wasmFallback: true,
     }
@@ -198,6 +230,53 @@ export class OffloadRuntime {
       inspectOoxmlBytesLocal(bytes),
     )
     return { result, elapsedMs: Math.round((performance.now() - start) * 100) / 100, runtime: 'browser-worker' }
+  }
+
+  async createDeck(
+    slides: SlideDraft[],
+    filename?: string,
+  ): Promise<{ result: GeneratedOfficeArtifact; elapsedMs: number; runtime: string }> {
+    const start = performance.now()
+    if (!isTauriRuntime()) {
+      throw new Error('Native mjx-ooxml deck creation runs in the Tauri app (WASM bundle loads in browser mode).')
+    }
+    const result = await tauriInvoke<GeneratedOfficeArtifact>('offload_create_deck', {
+      slides: slides.map((s) => ({ title: s.title, body: s.body ?? '' })),
+      filename: filename ?? null,
+    })
+    return { result, elapsedMs: Math.round((performance.now() - start) * 100) / 100, runtime: 'tauri-rust' }
+  }
+
+  async createDocument(
+    paragraphs: string[],
+    filename?: string,
+  ): Promise<{ result: GeneratedOfficeArtifact; elapsedMs: number; runtime: string }> {
+    const start = performance.now()
+    if (!isTauriRuntime()) {
+      throw new Error('Native mjx-ooxml document creation runs in the Tauri app (WASM bundle loads in browser mode).')
+    }
+    const result = await tauriInvoke<GeneratedOfficeArtifact>('offload_create_document', {
+      paragraphs,
+      filename: filename ?? null,
+    })
+    return { result, elapsedMs: Math.round((performance.now() - start) * 100) / 100, runtime: 'tauri-rust' }
+  }
+
+  async createWorkbook(
+    rows: string[][],
+    sheetName?: string,
+    filename?: string,
+  ): Promise<{ result: GeneratedOfficeArtifact; elapsedMs: number; runtime: string }> {
+    const start = performance.now()
+    if (!isTauriRuntime()) {
+      throw new Error('Native mjx-ooxml workbook creation runs in the Tauri app (WASM bundle loads in browser mode).')
+    }
+    const result = await tauriInvoke<GeneratedOfficeArtifact>('offload_create_workbook', {
+      sheetName: sheetName ?? null,
+      rows,
+      filename: filename ?? null,
+    })
+    return { result, elapsedMs: Math.round((performance.now() - start) * 100) / 100, runtime: 'tauri-rust' }
   }
 
   async summarizeCsv(

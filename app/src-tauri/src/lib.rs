@@ -23,7 +23,10 @@ use allr_work::{
 use files::{cancel_download, download_file, download_folder, DownloadState};
 use media::{media_set_target, MediaState, MEDIA_SCHEME};
 use oauth::{oauth_login, oauth_logout, oauth_status};
-use offload::{offload_capabilities, offload_inspect_ooxml, offload_summarize_csv};
+use offload::{
+    offload_capabilities, offload_create_deck, offload_create_document, offload_create_workbook,
+    offload_inspect_ooxml, offload_summarize_csv,
+};
 use secrets::{
     secrets_clear, secrets_delete, secrets_get, secrets_lock, secrets_set, secrets_status,
     secrets_unlock,
@@ -107,6 +110,9 @@ pub fn run() {
             cancel_download,
             offload_capabilities,
             offload_inspect_ooxml,
+            offload_create_deck,
+            offload_create_document,
+            offload_create_workbook,
             offload_summarize_csv,
         ])
         .build(tauri::generate_context!())
