@@ -1,0 +1,85 @@
+[package]
+name = "allr-workspace"
+version = "0.1.0"
+description = "Allr Workspace — Tauri v2 cross-platform client (macOS, Windows, Linux, iOS, Android) with isolated Rust transport, credential vault, Allr Work SSO, and local compute offload."
+authors = ["Allr"]
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "allr_workspace_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+# Platform plugins (cross-platform, zero Electron shims)
+tauri-plugin-os = "2"
+tauri-plugin-cookie-store = { path = "plugins/tauri-plugin-cookie-store" }
+tauri-plugin-opener = "2"
+tauri-plugin-haptics = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-clipboard-manager = "2"
+
+# Credential vault & OS keystore
+keyring-core = "1.0"
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+zeroize = { version = "1", features = ["alloc"] }
+getrandom = "0.2"
+
+# CORS-free Rust HTTP + WS transport, PKCE OAuth, streaming downloads
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "time", "net"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "json", "cookies", "multipart"] }
+reqwest_cookie_store = "0.8"
+cookie_store = "0.21"
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+sha2 = "0.10"
+base64 = "0.22"
+percent-encoding = "2"
+
+# Local OOXML / archive offload (pure Rust, cross-platform including iOS/Android)
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+env_logger = { version = "0.11", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+android-native-keyring-store = "1.0"
+jni = "0.21"
+ndk-context = "0.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus-secret-service-keyring-store = { version = "1.0", features = ["crypto-rust"] }
+zbus = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1.1"
+windows = { version = "0.61", features = ["Foundation", "Security_Credentials_UI"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["protected"] }
+oslog = { version = "0.2.0", default-features = false, features = ["logger"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "WKHTTPCookieStore", "WKWebsiteDataStore"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDate", "NSError", "NSHTTPCookie", "NSString"] }
+objc2-local-authentication = { version = "0.3.2", default-features = false, features = ["std", "block2", "LAContext", "LAError", "LAPublicDefines"] }

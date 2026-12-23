@@ -1,0 +1,29 @@
+{
+  "name": "@allr/workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Allr Workspace — Strategy A isolated cross-platform UI shell (Desktop, iOS, Android, Web) over Hermes wire protocol + client-side compute offload.",
+  "scripts": {
+    "dev": "vite --port 5176",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5176",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "tauri:test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.1.0"
+  }
+}
