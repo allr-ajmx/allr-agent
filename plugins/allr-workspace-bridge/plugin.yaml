@@ -1,0 +1,4 @@
+name: allr-workspace-bridge
+version: 1.0.0
+description: "HTTP bridge for the Allr workspace app (Tauri/WebView) and browser-offload office/canvas capabilities."
+author: Allr

@@ -1,0 +1,4 @@
+name: allr-prompt
+version: 1.0.0
+description: "Allr platform prompt sections — injects Helix app-hosting deployment guidance when provisioned and native MEDIA: file-delivery framing for the Allr desktop/mobile client."
+author: Allr

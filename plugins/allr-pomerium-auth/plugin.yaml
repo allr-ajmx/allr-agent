@@ -1,0 +1,8 @@
+name: pomerium
+version: 1.0.0
+description: "Dashboard auth provider — verifies X-Pomerium-Jwt-Assertion (ES256, pinned PEM public keys, aud/iss pinned to dashboard host, owner allowlist) for Allr.OS behind Pomerium."
+author: Allr
+kind: backend
+requires_env:
+  - ALLR_DASHBOARD_POMERIUM_PUBLIC_KEY
+  - ALLR_DASHBOARD_POMERIUM_ALLOWED_EMAILS
