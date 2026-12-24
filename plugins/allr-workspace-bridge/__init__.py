@@ -414,7 +414,17 @@ def workspace_office_op(
     payload_json: str = "{}",
     timeout_seconds: float = 30.0,
 ) -> str:
-    """Run an Office operation (inspect, create_deck, create_document, create_workbook) on the user's device via mjx-ooxml."""
+    """Run an Office operation on the user's device via the native mjx-ooxml engine.
+
+    operation: "create_deck" | "create_document" | "create_workbook" | "inspect".
+    payload_json:
+      create_deck:     {"slides": [{"title": str, "body": str}], "filename"?: str}
+      create_document: {"paragraphs": [str], "filename"?: str}
+      create_workbook: {"rows": [[str]], "sheet_name"?: str, "filename"?: str}
+      inspect:         {"base64_bytes": str}
+    Creation needs the desktop (Tauri) app; browser clients can only inspect.
+    Returns {"ok", "result": {"filename", "byteLen", "summary", "base64Bytes", ...}}.
+    """
     try:
         payload = json.loads(payload_json) if payload_json.strip() else {}
     except Exception as exc:
@@ -440,7 +450,18 @@ def workspace_canvas_op(
     payload_json: str = "{}",
     timeout_seconds: float = 30.0,
 ) -> str:
-    """Run an operation (apply_ops, snapshot, clear) on the user's live Quickdraw infinite canvas."""
+    """Run an operation on the user's live Quickdraw infinite canvas (shown in their Allr Workspace app).
+
+    operation: "apply_ops" | "snapshot" | "clear".
+    payload_json for apply_ops: {"ops": [...], "include_snapshot": false} where each op is one of
+      {"op": "add_note", "text": str, "x"?: num, "y"?: num, "color"?: "yellow"|"blue"|"green"|"red"|"orange"|"violet"}
+      {"op": "add_text", "text": str, "x"?: num, "y"?: num, "size"?: "s"|"m"|"l"|"xl", "color"?: str}
+      {"op": "add_geo", "geo"?: "rectangle"|"ellipse"|"diamond"|"triangle", "label"?: str,
+       "x"?: num, "y"?: num, "w"?: num, "h"?: num, "color"?: str, "fill"?: "none"|"semi"|"solid"}
+      {"op": "remove", "ids": [str]}
+    Example: payload_json='{"ops":[{"op":"add_note","text":"Hello","color":"yellow"}]}'.
+    snapshot/clear take payload_json="{}". Returns {"ok", "result": {"applied", "createdIds", "shapeCount"}}.
+    """
     try:
         payload = json.loads(payload_json) if payload_json.strip() else {}
     except Exception as exc:

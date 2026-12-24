@@ -52,8 +52,10 @@ function triggerDownload(artifact: GeneratedOfficeArtifact) {
 
 export function App() {
   const [tab, setTab] = useState<SurfaceTab>('chat')
-  const [gatewayUrl, setGatewayUrl] = useState('http://127.0.0.1:9119')
-  const [token, setToken] = useState('')
+  const [gatewayUrl, setGatewayUrl] = useState(
+    () => localStorage.getItem('allr.gatewayUrl') || import.meta.env.VITE_ALLR_GATEWAY_URL || 'http://127.0.0.1:9500',
+  )
+  const [token, setToken] = useState(() => localStorage.getItem('allr.token') || '')
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle')
   const [connDetail, setConnDetail] = useState('')
   const [bridgeCaps, setBridgeCaps] = useState<BridgeCapabilities | null>(null)
@@ -121,6 +123,8 @@ export function App() {
     try {
       offloadAgentRef.current?.stop()
       await clientRef.current?.disconnect()
+      localStorage.setItem('allr.gatewayUrl', target)
+      localStorage.setItem('allr.token', token)
       const client = new AllrGatewayClient(target, token)
       clientRef.current = client
       await client.getStatus()
@@ -132,15 +136,38 @@ export function App() {
       setSessions(sess)
       if (sess[0]?.id) setActiveSessionId(sess[0].id)
 
+      const streaming = new Map<string, string>()
       client.onEvent((ev) => {
-        if (ev.method === 'event' && ev.params) {
-          const text = String(ev.params.delta ?? ev.params.content ?? ev.params.text ?? '')
-          if (text) {
-            setMessages((prev) => [
-              ...prev,
-              { id: `${Date.now()}-${Math.random()}`, role: 'assistant', text },
-            ])
+        if (ev.method !== 'event' || !ev.params) return
+        const type = String(ev.params.type ?? '')
+        const payload = (ev.params.payload ?? {}) as Record<string, unknown>
+        const sid = String(ev.params.session_id ?? '')
+        if (type === 'message.delta') {
+          const delta = String(payload.text ?? '')
+          if (!delta) return
+          const msgId = streaming.get(sid) ?? `stream-${sid}-${Date.now()}`
+          const isNew = !streaming.has(sid)
+          streaming.set(sid, msgId)
+          setMessages((prev) =>
+            isNew
+              ? [...prev, { id: msgId, role: 'assistant', text: delta }]
+              : prev.map((m) => (m.id === msgId ? { ...m, text: m.text + delta } : m)),
+          )
+        } else if (type === 'message.complete') {
+          const msgId = streaming.get(sid)
+          streaming.delete(sid)
+          const finalText = String(payload.text ?? '')
+          if (!msgId && finalText) {
+            setMessages((prev) => [...prev, { id: `done-${Date.now()}`, role: 'assistant', text: finalText }])
+          } else if (msgId && finalText) {
+            setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, text: finalText } : m)))
           }
+        } else if (type === 'tool.start' || type === 'tool.started') {
+          const name = String(payload.name ?? payload.tool_name ?? 'tool')
+          setMessages((prev) => [...prev, { id: `tool-${Date.now()}-${Math.random()}`, role: 'system', text: `⚙ ${name}` }])
+        } else if (type === 'error') {
+          const msg = String(payload.message ?? payload.text ?? 'error')
+          setMessages((prev) => [...prev, { id: `err-${Date.now()}`, role: 'system', text: msg }])
         }
       })
       await client.connectWs((st, detail) => {
@@ -201,9 +228,7 @@ export function App() {
     try {
       let sid = activeSessionId
       if (!sid) {
-        const created = await client.rpc<{ session_id?: string; id?: string }>('session.create', {
-          source: 'universal',
-        })
+        const created = await client.rpc<{ session_id?: string; id?: string }>('session.create', {})
         sid = created.session_id ?? created.id ?? ''
         setActiveSessionId(sid)
       }

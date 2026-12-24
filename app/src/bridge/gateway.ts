@@ -102,14 +102,19 @@ export class AllrGatewayClient {
   }
 
   async searchFiles(query: string, root?: string): Promise<FsSearchMatch[]> {
-    const params = new URLSearchParams({ query })
-    if (root) params.set('root', root)
+    const params = new URLSearchParams({ q: query, path: root || '~' })
     const resp = await httpRequest({
       url: `${this.baseUrl}/api/fs/search?${params.toString()}`,
       headers: this.authHeaders(),
     })
     if (resp.status >= 400) throw new Error(`File search HTTP ${resp.status}`)
-    const data = JSON.parse(resp.body) as { matches?: FsSearchMatch[]; paths?: string[] }
+    const data = JSON.parse(resp.body) as {
+      entries?: { path: string; rank?: number }[]
+      matches?: FsSearchMatch[]
+      paths?: string[]
+      error?: string
+    }
+    if (Array.isArray(data.entries)) return data.entries.map((e) => ({ path: e.path, score: e.rank }))
     if (Array.isArray(data.matches)) return data.matches
     if (Array.isArray(data.paths)) return data.paths.map((path) => ({ path }))
     return []
