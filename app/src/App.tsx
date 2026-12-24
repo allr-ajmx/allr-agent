@@ -53,7 +53,11 @@ function triggerDownload(artifact: GeneratedOfficeArtifact) {
 export function App() {
   const [tab, setTab] = useState<SurfaceTab>('chat')
   const [gatewayUrl, setGatewayUrl] = useState(
-    () => localStorage.getItem('allr.gatewayUrl') || import.meta.env.VITE_ALLR_GATEWAY_URL || 'http://127.0.0.1:9500',
+    () =>
+      localStorage.getItem('allr.gatewayUrl') ||
+      import.meta.env.VITE_ALLR_GATEWAY_URL ||
+      // Served by the Allr ingress itself (NetBird / prod): the gateway is this origin.
+      (window.location.protocol === 'https:' ? window.location.origin : 'http://127.0.0.1:9500'),
   )
   const [token, setToken] = useState(() => localStorage.getItem('allr.token') || '')
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle')
